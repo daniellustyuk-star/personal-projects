@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mascota Mortal V3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .pet-image { width: 220px; height: 220px; object-fit: cover; border-radius: 50%; transition: all 0.5s ease; border: 8px solid white; }
+        .dead { filter: grayscale(1) sepia(0.5); transform: rotate(180deg); opacity: 0.7; }
+        .critical { color: #ef4444; animation: pulse 0.8s infinite; scale: 1.1; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    </style>
+</head>
+<body class="bg-indigo-50 flex flex-col items-center justify-center min-h-screen p-4 font-sans">
+
+    <div id="setup-screen" class="hidden w-full max-w-md bg-white p-8 rounded-[2rem] shadow-2xl">
+        <div class="text-center mb-8">
+            <span class="bg-indigo-100 text-indigo-600 px-4 py-1 rounded-full text-xs font-bold uppercase tracking-widest">Nueva Vida</span>
+            <h1 class="text-3xl font-black mt-2 text-slate-800">Crea tu Mascota</h1>
+        </div>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase ml-2">Nombre de la criatura</label>
+                <input type="text" id="input-name" placeholder="Ej: Firulais" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-400 outline-none transition-all">
+            </div>
+            
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase ml-2">¿Hasta qué hora vive hoy?</label>
+                <input type="datetime-local" id="input-deadline" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-400 outline-none transition-all">
+            </div>
+            
+            <button onclick="createPet()" class="w-full bg-indigo-600 text-white font-black py-5 rounded-2xl shadow-lg shadow-indigo-200 hover:bg-indigo-700 active:scale-95 transition-all mt-4">
+                ADOPTAR Y EMPEZAR
+            </button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="hidden w-full max-w-md bg-white p-8 rounded-[2rem] shadow-2xl text-center">
+        <div class="flex justify-between items-center mb-8 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+            <div class="text-center">
+                <p class="text-[9px] text-slate-400 font-bold uppercase">Racha Actual</p>
+                <p id="stat-streak" class="text-xl font-black text-indigo-600">0</p>
+            </div>
+            <div class="h-8 w-[1px] bg-slate-200"></div>
+            <div class="text-center">
+                <p class="text-[9px] text-slate-400 font-bold uppercase">Mascotas Muertas</p>
+                <p id="stat-deaths" class="text-xl font-black text-rose-500">0</p>
+            </div>
+        </div>
+
+        <h2 id="pet-name-display" class="text-4xl font-black text-slate-800 mb-2">---</h2>
+        <div id="time-left" class="text-2xl font-mono font-bold text-emerald-500 mb-8 bg-emerald-50 inline-block px-6 py-2 rounded-full">00:00:00</div>
+
+        <div class="relative flex justify-center mb-10">
+            <img id="pet-img" src="" alt="Mascota" class="pet-image shadow-2xl">
+        </div>
+
+        <div id="alive-controls">
+            <div id="next-step" class="hidden mb-6 p-5 bg-indigo-50 rounded-2xl border-2 border-indigo-100 animate-in fade-in zoom-in duration-300">
+                <p class="text-xs font-bold text-indigo-500 mb-3 uppercase tracking-tighter text-left">Próxima fecha límite:</p>
+                <input type="datetime-local" id="next-deadline-input" class="w-full p-3 rounded-xl mb-4 border-none shadow-inner focus:ring-2 ring-indigo-300">
+                <button onclick="confirmSave()" class="w-full bg-indigo-500 text-white py-3 rounded-xl font-bold shadow-md">GUARDAR CAMBIOS</button>
+            </div>
+
+            <button id="btn-save" onclick="showSaveOptions()" class="w-full bg-indigo-600 text-white font-black py-5 rounded-2xl shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+                ✨ CUIDAR MASCOTA
+            </button>
+        </div>
+
+        <div id="dead-controls" class="hidden space-y-4">
+            <div class="py-2">
+                <p class="text-rose-500 font-black text-3xl uppercase italic tracking-tighter">HA MUERTO...</p>
+                <p class="text-slate-400 text-sm mt-1">El tiempo se agotó y no pudiste salvarla.</p>
+            </div>
+            <button onclick="resetGame()" class="w-full bg-slate-800 text-white font-black py-5 rounded-2xl shadow-xl hover:bg-slate-900 active:scale-95 transition-all uppercase tracking-widest">
+                Nueva Mascota
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Configuración inicial
+        let petData = {
+            name: "",
+            streak: 0,
+            deaths: 0,
+            deadline: null,
+            img: "",
+            isDead: false
+        };
+
+        const petImages = [
+            "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=500",
+            "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=500",
+            "https://images.unsplash.com/photo-1543852786-1cf6624b9987?w=500",
+            "https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=500",
+            "https://images.unsplash.com/photo-1591193680104-6814d6201f4c?w=500",
+            "https://images.unsplash.com/photo-1548191265-cc70d3d45ba1?w=500",
+            "https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=500"
+        ];
+
+        function init() {
+            const saved = localStorage.getItem('ultraPetData');
+            if (saved) {
+                petData = JSON.parse(saved);
+                // Si estaba viva pero el tiempo pasó mientras la web estaba cerrada
+                if (!petData.isDead && petData.deadline && new Date().getTime() > petData.deadline) {
+                    processDeath();
+                }
+                refreshUI();
+            } else {
+                document.getElementById('setup-screen').classList.remove('hidden');
+            }
+        }
+
+        function createPet() {
+            const nameInput = document.getElementById('input-name');
+            const dateInput = document.getElementById('input-deadline');
+
+            if (!nameInput.value || !dateInput.value) return alert("¡Ponle nombre y fecha!");
+
+            const deadlineTime = new Date(dateInput.value).getTime();
+            if (deadlineTime <= new Date().getTime()) return alert("El tiempo límite debe ser en el futuro.");
+
+            // Nueva mascota con imagen nueva
+            petData.name = nameInput.value;
+            petData.deadline = deadlineTime;
+            petData.img = petImages[Math.floor(Math.random() * petImages.length)];
+            petData.isDead = false;
+            petData.streak = 0; // La racha empieza de 0 para la nueva mascota
+
+            saveAndShowGame();
+        }
+
+        function refreshUI() {
+            if (!petData.name) {
+                document.getElementById('setup-screen').classList.remove('hidden');
+                document.getElementById('game-screen').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            document.getElementById('pet-name-display').innerText = petData.name;
+            document.getElementById('stat-streak').innerText = petData.streak;
+            document.getElementById('stat-deaths').innerText = petData.deaths;
+            document.getElementById('pet-img').src = petData.img;
+
+            if (petData.isDead) {
+                document.getElementById('pet-img').classList.add('dead');
+                document.getElementById('time-left').innerText = "CADUCADO";
+                document.getElementById('time-left').style.color = "#f43f5e";
+                document.getElementById('alive-controls').classList.add('hidden');
+                document.getElementById('dead-controls').classList.remove('hidden');
+            } else {
+                document.getElementById('pet-img').classList.remove('dead');
+                document.getElementById('time-left').style.color = "";
+                document.getElementById('alive-controls').classList.remove('hidden');
+                document.getElementById('dead-controls').classList.add('hidden');
+            }
+        }
+
+        // --- BUCLE DE VERIFICACIÓN EN TIEMPO REAL ---
+        setInterval(() => {
+            if (!petData.deadline || petData.isDead) return;
+
+            const diff = petData.deadline - new Date().getTime();
+
+            if (diff <= 0) {
+                processDeath();
+            } else {
+                updateTimerDisplay(diff);
+            }
+        }, 1000);
+
+        function updateTimerDisplay(ms) {
+            const h = Math.floor(ms / 3600000);
+            const m = Math.floor((ms % 3600000) / 60000);
+            const s = Math.floor((ms % 60000) / 1000);
+            
+            const clock = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+            const el = document.getElementById('time-left');
+            el.innerText = clock;
+
+            // Alerta si queda menos de 1 hora
+            if (ms < 3600000) el.classList.add('critical');
+            else el.classList.remove('critical');
+        }
+
+        function processDeath() {
+            petData.isDead = true;
+            petData.deaths++;
+            saveData();
+            refreshUI();
+        }
+
+        function showSaveOptions() {
+            document.getElementById('next-step').classList.toggle('hidden');
+            // Sugerir misma hora pero mañana
+            const tomorrow = new Date(new Date().getTime() + 86400000);
+            document.getElementById('next-deadline-input').value = tomorrow.toISOString().slice(0, 16);
+        }
+
+        function confirmSave() {
+            const val = document.getElementById('next-deadline-input').value;
+            if (!val) return;
+
+            const newTime = new Date(val).getTime();
+            if (newTime <= new Date().getTime()) return alert("Fecha inválida");
+
+            petData.deadline = newTime;
+            petData.streak++;
+            document.getElementById('next-step').classList.add('hidden');
+            saveData();
+            refreshUI();
+        }
+
+        function resetGame() {
+            // REINICIO TOTAL DE LA MASCOTA ACTUAL
+            petData.name = "";
+            petData.deadline = null;
+            petData.isDead = false;
+            petData.img = "";
+            // Nota: petData.deaths NO se reinicia para mantener el historial
+            
+            saveData();
+            
+            // Limpiar inputs y volver al inicio
+            document.getElementById('input-name').value = "";
+            document.getElementById('input-deadline').value = "";
+            refreshUI();
+        }
+
+        function saveData() {
+            localStorage.setItem('ultraPetData', JSON.stringify(petData));
+        }
+
+        function saveAndShowGame() {
+            saveData();
+            refreshUI();
+        }
+
+        init();
+    </script>
+</body>
+</html>
